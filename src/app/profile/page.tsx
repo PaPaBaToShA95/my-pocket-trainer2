@@ -1,34 +1,45 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AppData, UserProfile } from "@/lib/types";
+import { useMemo, useState } from "react";
+import { AppData, Gender, UserProfile } from "@/lib/types";
 import { loadAppData, saveAppData } from "@/lib/storage";
 
-export default function ProfilePage() {
-    const [data, setData] = useState<AppData>({ sessions: [] });
-    const [form, setForm] = useState({
-        name: "",
-        gender: "male",
-        height: "",
-        weight: "",
-        goalWeight: "",
-    });
+type ProfileFormState = {
+    name: string;
+    gender: Gender;
+    height: string;
+    weight: string;
+    goalWeight: string;
+};
 
-    useEffect(() => {
-        const loaded = loadAppData();
-        setData(loaded);
-        if (loaded.profile) {
-            setForm({
-                name: loaded.profile.name,
-                gender: loaded.profile.gender,
-                height: String(loaded.profile.height),
-                weight: String(loaded.profile.weight),
-                goalWeight: loaded.profile.goalWeight
-                    ? String(loaded.profile.goalWeight)
-                    : "",
-            });
-        }
-    }, []);
+const EMPTY_FORM: ProfileFormState = {
+    name: "",
+    gender: "male",
+    height: "",
+    weight: "",
+    goalWeight: "",
+};
+
+function profileToForm(profile: UserProfile): ProfileFormState {
+    return {
+        name: profile.name,
+        gender: profile.gender,
+        height: String(profile.height),
+        weight: String(profile.weight),
+        goalWeight: profile.goalWeight ? String(profile.goalWeight) : "",
+    };
+}
+
+function createProfileId() {
+    return `user-${crypto.randomUUID()}`;
+}
+
+export default function ProfilePage() {
+    const initialData = useMemo(() => loadAppData(), []);
+    const [data, setData] = useState<AppData>(initialData);
+    const [form, setForm] = useState<ProfileFormState>(() =>
+        initialData.profile ? profileToForm(initialData.profile) : { ...EMPTY_FORM }
+    );
 
     function handleSave() {
         const { name, gender, height, weight, goalWeight } = form;
@@ -41,7 +52,7 @@ export default function ProfilePage() {
             newProfile = {
                 ...data.profile,
                 name,
-                gender: gender as any,
+                gender,
                 height: Number(height),
                 weight: Number(weight),
                 goalWeight: goalWeight ? Number(goalWeight) : undefined,
@@ -49,9 +60,9 @@ export default function ProfilePage() {
             };
         } else {
             newProfile = {
-                id: `user-${now}`,
+                id: createProfileId(),
                 name,
-                gender: gender as any,
+                gender,
                 height: Number(height),
                 weight: Number(weight),
                 goalWeight: goalWeight ? Number(goalWeight) : undefined,
@@ -66,6 +77,7 @@ export default function ProfilePage() {
         };
         setData(newData);
         saveAppData(newData);
+        setForm(profileToForm(newProfile));
     }
 
     return (
@@ -100,7 +112,7 @@ export default function ProfilePage() {
                         onChange={(e) =>
                             setForm((f) => ({
                                 ...f,
-                                gender: e.target.value,
+                                gender: e.target.value as Gender,
                             }))
                         }
                     >

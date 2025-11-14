@@ -1,53 +1,68 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { loadAppData, saveAppData } from "@/lib/storage";
-import { AppData, UserProfile, WorkoutSession } from "@/lib/types";
-import { workouts } from "@/data/workouts";
+import { AppData, Gender, UserProfile, WorkoutSession } from "@/lib/types";
+import { getUnixTimeMs } from "@/lib/time";
 import { Plus, Play, TrendingUp, Clock, Dumbbell } from "lucide-react";
+
+type ProfileFormState = {
+  name: string;
+  gender: Gender;
+  height: string;
+  weight: string;
+  goalWeight: string;
+};
+
+const EMPTY_PROFILE_FORM: ProfileFormState = {
+  name: "",
+  gender: "male",
+  height: "",
+  weight: "",
+  goalWeight: "",
+};
 
 function createProfileId() {
   return `user-${crypto.randomUUID()}`;
 }
 
+function profileToForm(profile: UserProfile): ProfileFormState {
+  return {
+    name: profile.name,
+    gender: profile.gender,
+    height: String(profile.height),
+    weight: String(profile.weight),
+    goalWeight: profile.goalWeight ? String(profile.goalWeight) : "",
+  };
+}
+
+function shouldPromptProfile(profile: UserProfile | undefined): boolean {
+  if (!profile) {
+    return true;
+  }
+
+  const lastUpdate = new Date(profile.updatedAt).getTime();
+  const diffDays = (getUnixTimeMs() - lastUpdate) / (1000 * 60 * 60 * 24);
+  return diffDays > 30;
+}
+
 export default function HomePage() {
-  const [data, setData] = useState<AppData>({ sessions: [] });
-  const [profileForm, setProfileForm] = useState({
-    name: "",
-    gender: "male",
-    height: "",
-    weight: "",
-    goalWeight: "",
-  });
-  const [showProfileModal, setShowProfileModal] = useState(false);
+  const initialData = useMemo(() => loadAppData(), []);
+  const [data, setData] = useState<AppData>(initialData);
+  const [profileForm, setProfileForm] = useState<ProfileFormState>(() =>
+    initialData.profile
+      ? profileToForm(initialData.profile)
+      : { ...EMPTY_PROFILE_FORM }
+  );
+  const [showProfileModal, setShowProfileModal] = useState(() =>
+    shouldPromptProfile(initialData.profile)
+  );
 
-  // Завантаження з localStorage
-  useEffect(() => {
-    const loaded = loadAppData();
-    setData(loaded);
-
-    if (!loaded.profile) {
-      setShowProfileModal(true);
-    } else {
-      // раз на 30 днів пропонуємо оновити
-      const lastUpdate = new Date(loaded.profile.updatedAt).getTime();
-      const diffDays = (Date.now() - lastUpdate) / (1000 * 60 * 60 * 24);
-      if (diffDays > 30) {
-        setShowProfileModal(true);
-        setProfileForm({
-          name: loaded.profile.name,
-          gender: loaded.profile.gender,
-          height: String(loaded.profile.height),
-          weight: String(loaded.profile.weight),
-          goalWeight: loaded.profile.goalWeight
-            ? String(loaded.profile.goalWeight)
-            : "",
-        });
-      }
-    }
-  }, []);
-
-  const sessions = data.sessions || [];
+  const sessions = useMemo(
+    () => data.sessions ?? [],
+    [data.sessions]
+  );
 
   const stats = useMemo(() => {
     if (sessions.length === 0) {
@@ -92,7 +107,7 @@ export default function HomePage() {
       newProfile = {
         ...data.profile,
         name,
-        gender: gender as any,
+        gender,
         height: Number(height),
         weight: Number(weight),
         goalWeight: goalWeight ? Number(goalWeight) : undefined,
@@ -102,7 +117,7 @@ export default function HomePage() {
       newProfile = {
         id: createProfileId(),
         name,
-        gender: gender as any,
+        gender,
         height: Number(height),
         weight: Number(weight),
         goalWeight: goalWeight ? Number(goalWeight) : undefined,
@@ -117,7 +132,15 @@ export default function HomePage() {
     };
     setData(newData);
     saveAppData(newData);
+    setProfileForm(profileToForm(newProfile));
     setShowProfileModal(false);
+  }
+
+  function openProfileModal() {
+    setProfileForm(
+      data.profile ? profileToForm(data.profile) : { ...EMPTY_PROFILE_FORM }
+    );
+    setShowProfileModal(true);
   }
 
   const lastSession: WorkoutSession | undefined =
@@ -139,24 +162,24 @@ export default function HomePage() {
           </p>
 
           <div className="mt-4 flex flex-wrap gap-3">
-            <a
+            <Link
               href="/workouts"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-yellow-500 text-black text-sm font-semibold hover:bg-yellow-400 transition-colors"
             >
               <Play className="w-4 h-4" />
               Почати тренування
-            </a>
+            </Link>
 
-            <a
+            <Link
               href="/stats"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-neutral-700 text-sm hover:bg-neutral-800 transition-colors"
             >
               <TrendingUp className="w-4 h-4" />
               Переглянути статистику
-            </a>
+            </Link>
 
             <button
-              onClick={() => setShowProfileModal(true)}
+              onClick={openProfileModal}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-neutral-700 text-sm hover:bg-neutral-800 transition-colors"
             >
               <Plus className="w-4 h-4" />
@@ -272,7 +295,10 @@ export default function HomePage() {
                   className="w-full rounded-md bg-neutral-800 border border-neutral-700 px-3 py-2 text-sm"
                   value={profileForm.gender}
                   onChange={(e) =>
-                    setProfileForm((f) => ({ ...f, gender: e.target.value }))
+                    setProfileForm((f) => ({
+                      ...f,
+                      gender: e.target.value as Gender,
+                    }))
                   }
                 >
                   <option value="male">Чоловіча</option>
@@ -367,7 +393,7 @@ function MuscleCard({
   imageLabel: string;
 }) {
   return (
-    <a
+    <Link
       href={href}
       className="group border border-neutral-800 rounded-xl bg-neutral-900/40 overflow-hidden hover:border-yellow-500/60 transition-colors"
     >
@@ -381,6 +407,6 @@ function MuscleCard({
         </h3>
         <p className="text-xs text-neutral-400">{description}</p>
       </div>
-    </a>
+    </Link>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,18 +22,24 @@ export default function RootLayout({
                 Мій карманний тренер
               </span>
               <nav className="flex gap-4 text-sm text-neutral-300">
-                <a href="/" className="hover:text-white transition-colors">
+                <Link href="/" className="hover:text-white transition-colors">
                   Дашборд
-                </a>
-                <a href="/workouts" className="hover:text-white transition-colors">
+                </Link>
+                <Link
+                  href="/workouts"
+                  className="hover:text-white transition-colors"
+                >
                   Тренування
-                </a>
-                <a href="/stats" className="hover:text-white transition-colors">
+                </Link>
+                <Link href="/stats" className="hover:text-white transition-colors">
                   Статистика
-                </a>
-                <a href="/profile" className="hover:text-white transition-colors">
+                </Link>
+                <Link
+                  href="/profile"
+                  className="hover:text-white transition-colors"
+                >
                   Профіль
-                </a>
+                </Link>
               </nav>
             </div>
           </header>
