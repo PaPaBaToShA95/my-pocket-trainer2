@@ -1,8 +1,8 @@
-import { put, list, get } from "@vercel/blob";
+import { put, get } from "@vercel/blob";
 
 const TOKEN = process.env.BLOB_READ_WRITE_TOKEN;
 
-export async function saveJson(path: string, data: any) {
+export async function saveJson<T>(path: string, data: T) {
     if (!TOKEN) return;
     await put(path, JSON.stringify(data), {
         access: "private",
@@ -11,12 +11,12 @@ export async function saveJson(path: string, data: any) {
     });
 }
 
-export async function loadJson(path: string): Promise<any | null> {
+export async function loadJson<T>(path: string): Promise<T | null> {
     if (!TOKEN) return null;
     try {
         const res = await get(path, { token: TOKEN });
         const text = await res.blob.text();
-        return JSON.parse(text);
+        return JSON.parse(text) as T;
     } catch {
         return null;
     }

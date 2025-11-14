@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { workouts } from "@/data/workouts";
 import {
@@ -10,6 +10,7 @@ import {
     WorkoutSession,
 } from "@/lib/types";
 import { loadAppData, saveAppData } from "@/lib/storage";
+import { getIsoString, getUnixTimeMs } from "@/lib/time";
 import { Clock, PlayCircle, StopCircle } from "lucide-react";
 
 function withTreadmill(exercises: Exercise[]): Exercise[] {
@@ -34,9 +35,8 @@ export default function WorkoutSessionPage() {
     const workoutId = params.id;
 
     const workout = workouts.find((w) => w.id === workoutId);
-    const [appData, setAppData] = useState<AppData>({ sessions: [] });
-
-    const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
+    const [appData, setAppData] = useState<AppData>(() => loadAppData());
+    const [sessionStartedAt] = useState(() => getUnixTimeMs());
     const [sessionEndedAt, setSessionEndedAt] = useState<number | null>(null);
     const [currentExerciseId, setCurrentExerciseId] = useState<string | null>(
         null
@@ -53,17 +53,6 @@ export default function WorkoutSessionPage() {
     });
 
     const [logs, setLogs] = useState<ExerciseLogEntry[]>([]);
-
-    useEffect(() => {
-        setAppData(loadAppData());
-        setSessionStartedAt(Date.now());
-    }, []);
-
-    useEffect(() => {
-        if (!workout) {
-            // якщо тренування не знайдено - можна редірект
-        }
-    }, [workout]);
 
     const exercisesWithTreadmill = useMemo(() => {
         if (!workout) return [];
@@ -82,7 +71,7 @@ export default function WorkoutSessionPage() {
 
     function handleStartExercise(exId: string) {
         setCurrentExerciseId(exId);
-        setCurrentExerciseStart(Date.now());
+        setCurrentExerciseStart(getUnixTimeMs());
         setForm({
             sets: "",
             repsPerSet: "",
@@ -100,15 +89,15 @@ export default function WorkoutSessionPage() {
         );
         if (!exercise) return;
 
-        const end = Date.now();
+        const end = getUnixTimeMs();
         const durationSec = Math.round((end - currentExerciseStart) / 1000);
 
         const log: ExerciseLogEntry = {
             exerciseId: exercise.id,
             exerciseName: exercise.name,
             type: exercise.type,
-            startedAt: new Date(currentExerciseStart).toISOString(),
-            finishedAt: new Date(end).toISOString(),
+            startedAt: getIsoString(currentExerciseStart),
+            finishedAt: getIsoString(end),
             durationSec,
             sets: form.sets ? Number(form.sets) : undefined,
             repsPerSet: form.repsPerSet ? Number(form.repsPerSet) : undefined,
@@ -128,7 +117,7 @@ export default function WorkoutSessionPage() {
 
     function handleFinishSession() {
         if (!sessionStartedAt) return;
-        const finishedAt = Date.now();
+        const finishedAt = getUnixTimeMs();
         setSessionEndedAt(finishedAt);
 
         const durationSec = Math.round((finishedAt - sessionStartedAt) / 1000);
@@ -137,8 +126,8 @@ export default function WorkoutSessionPage() {
             workoutId: workout.id,
             workoutTitle: workout.title,
             muscleGroup: workout.muscleGroup,
-            startedAt: new Date(sessionStartedAt).toISOString(),
-            finishedAt: new Date(finishedAt).toISOString(),
+            startedAt: getIsoString(sessionStartedAt),
+            finishedAt: getIsoString(finishedAt),
             durationSec,
             logs,
         };
@@ -155,12 +144,9 @@ export default function WorkoutSessionPage() {
         router.push("/stats");
     }
 
-    const totalDurationSec =
-        sessionStartedAt && !sessionEndedAt
-            ? Math.round((Date.now() - sessionStartedAt) / 1000)
-            : sessionStartedAt && sessionEndedAt
-                ? Math.round((sessionEndedAt - sessionStartedAt) / 1000)
-                : 0;
+    const totalDurationSec = sessionEndedAt
+        ? Math.round((sessionEndedAt - sessionStartedAt) / 1000)
+        : logs.reduce((acc, log) => acc + log.durationSec, 0);
 
     return (
         <div className="space-y-5">

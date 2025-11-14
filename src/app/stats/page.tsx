@@ -1,17 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import Link from "next/link";
 import { loadAppData } from "@/lib/storage";
-import { AppData } from "@/lib/types";
 
 export default function StatsPage() {
-    const [data, setData] = useState<AppData>({ sessions: [] });
-
-    useEffect(() => {
-        setData(loadAppData());
-    }, []);
-
-    const sessions = data.sessions || [];
+    const data = useMemo(() => loadAppData(), []);
+    const sessions = useMemo(() => data.sessions ?? [], [data.sessions]);
 
     const summary = useMemo(() => {
         if (sessions.length === 0) {
@@ -48,9 +43,9 @@ export default function StatsPage() {
             {sessions.length === 0 ? (
                 <p className="text-sm text-neutral-400">
                     Поки що немає жодного тренування. Почни з розділу{" "}
-                    <a href="/workouts" className="text-yellow-400 underline">
+                    <Link href="/workouts" className="text-yellow-400 underline">
                         Тренування
-                    </a>
+                    </Link>
                     .
                 </p>
             ) : (
